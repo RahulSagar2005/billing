@@ -1,7 +1,17 @@
 const Minio = require('minio');
 
-const minioClient = new Minio.Client({
-    endPoint: 'minio',   // ✅ always this
+// Internal client (server-to-server) - for Docker
+const internalClient = new Minio.Client({
+    endPoint: 'minio',   // Docker service name
+    port: 9000,
+    useSSL: false,
+    accessKey: 'admin',
+    secretKey: 'password123'
+});
+
+// External client (for presigned URLs - public access)
+const externalClient = new Minio.Client({
+    endPoint: 'minio',   // Docker service name
     port: 9000,
     useSSL: false,
     accessKey: 'admin',
@@ -9,10 +19,18 @@ const minioClient = new Minio.Client({
 });
 
 async function ensureBucket(bucketName) {
-    const exists = await minioClient.bucketExists(bucketName);
+    const exists = await internalClient.bucketExists(bucketName);
     if (!exists) {
-        await minioClient.makeBucket(bucketName);
+        await internalClient.makeBucket(bucketName);
     }
 }
 
-module.exports = { minioClient, ensureBucket };
+module.exports = { internalClient, externalClient, ensureBucket };
+
+
+
+
+
+
+
+

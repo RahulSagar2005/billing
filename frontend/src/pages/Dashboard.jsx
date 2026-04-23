@@ -20,6 +20,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [forecast, setForecast] = useState(null);
   const [files, setFiles] = useState([]);
+  const [error, setError] = useState(null);
   const navigate = useNavigate();
 
   const token = localStorage.getItem("token");
@@ -48,7 +49,9 @@ export default function Dashboard() {
       );
       setBill(billRes.data.data);
     } catch (err) {
-      console.log("Error:", err);
+      console.error("Usage/Bill Error:", err);
+      setError("Failed to load usage data. Make sure backend is running.");
+      setUsage({ storageGB: 0, apiCalls: 0, bandwidthGB: 0 });
       setBill({
         storageCost: 0,
         apiCallsCost: 0,
@@ -64,7 +67,8 @@ export default function Dashboard() {
       );
       setForecast(forecastRes.data.predictions);
     } catch (err) {
-      console.log("Forecast error:", err);
+      console.error("Forecast error:", err);
+      setForecast(null);
     }
 
     setLoading(false);
@@ -74,11 +78,17 @@ export default function Dashboard() {
   // Fetch files list
   // ─────────────────────────────────────
   const fetchFiles = async () => {
-    const res = await fetch("http://localhost:5000/api/objects", {
-      headers: { Authorization: `Bearer ${token}` },
-    });
-    const data = await res.json();
-    setFiles(data);
+    try {
+      const res = await fetch("http://localhost:5000/api/objects", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("Failed to fetch files");
+      const data = await res.json();
+      setFiles(data || []);
+    } catch (err) {
+      console.error("Fetch files error:", err);
+      setFiles([]);
+    }
   };
 
   // ─────────────────────────────────────
@@ -169,6 +179,23 @@ export default function Dashboard() {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <p className="text-gray-500">Loading...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded max-w-md">
+          <p className="font-bold">Error Loading Dashboard</p>
+          <p className="text-sm">{error}</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="mt-2 bg-red-500 text-white px-3 py-1 rounded text-sm"
+          >
+            Retry
+          </button>
+        </div>
       </div>
     );
   }

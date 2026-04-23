@@ -34,7 +34,6 @@ router.post("/upload", protect, upload.single("file"), async (req, res) => {
       fileName,
       file.buffer
     );
-
     // 🔹 Billing update
     const fileSizeGB = file.size / (1024 * 1024 * 1024);
 
@@ -60,13 +59,21 @@ router.get("/", protect, async (req, res) => {
     const tenantId = req.user.tenantId;
     const files = [];
 
+    // Ensure bucket exists before listing
+    await ensureBucket(tenantId);
+
     const stream = internalClient.listObjects(tenantId, "", true);
 
-    stream.on("data", obj => files.push(obj.name));
-    stream.on("end", () => res.json(files));
-    stream.on("error", err => res.status(500).json({ error: err.message }));
+    await new Promise((resolve, reject) => {
+      stream.on("data", obj => files.push(obj.name));
+      stream.on("end", () => resolve());
+      stream.on("error", err => reject(err));
+    });
+
+    res.json(files);
 
   } catch (err) {
+    console.error("List objects error:", err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -120,16 +127,16 @@ router.get("/presigned/:fileName", protect, async (req, res) => {
 
     await ensureBucket(tenantId);
 
-  const url = await minioClient.presignedGetObject(
-  tenantId,
-  fileName,
-  60 * 60
-);
+    const url = await internalClient.presignedGetObject(
+      tenantId,
+      fileName,
+      60 * 60
+    );
 
-// 🔥 ONLY replace host (safe way)
-const publicUrl = url.replace("http://minio:9000", "http://localhost:9000");
+    // Replace Docker internal host with localhost for browser access
+    const publicUrl = url.replace('http://minio:9000', 'http://localhost:9000');
 
-res.json({ url: publicUrl });
+    res.json({ url: publicUrl });
 
   } catch (err) {
     res.status(500).json({ error: err.message });
